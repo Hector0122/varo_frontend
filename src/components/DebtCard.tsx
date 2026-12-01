@@ -15,8 +15,16 @@ interface Props {
   periodEnd?: string;
 }
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+// periodStart/periodEnd arrive as plain calendar days (YYYY-MM-DD). Build the date
+// in local time so `new Date(iso)` (which parses as UTC midnight) doesn't shift
+// it back a day in Tijuana.
+const shortDate = (iso: string) => {
+  const [year, month, day] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  });
+};
 
 export default function DebtCard({ debt, compact, onPress, onHistory, monthlySpending, periodStart, periodEnd }: Props) {
   const { colors } = useTheme();
