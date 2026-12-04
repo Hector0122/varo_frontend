@@ -110,7 +110,43 @@ export interface FinancialObjective {
   nextPayment?: number | string | null;
   interestRate?: number | null;
   balanceDate?: string | null;
+  creditLimit?: number | string | null;
   createdAt: string;
+}
+
+export interface DebtScheduleItem {
+  entryId: string;
+  note: string | null;
+  number: number;
+  of: number;
+  amount: number;
+}
+
+export interface DebtScheduleCycle {
+  cut: string; // YYYY-MM-DD
+  due: string | null;
+  total: number;
+  items: DebtScheduleItem[];
+}
+
+export interface InstallmentPlan {
+  entryId: string;
+  note: string | null;
+  total: number;
+  installments: number;
+  monthly: number;
+  paid: number;
+  remaining: number;
+  lastCut: string;
+}
+
+export interface DebtSchedule {
+  payableCut: string;
+  payableDue: string | null;
+  cycles: DebtScheduleCycle[];
+  plans: InstallmentPlan[];
+  scheduledTotal: number;
+  unitemized: number;
 }
 
 export type ObjectiveEntryType = 'ADD' | 'WITHDRAW' | 'PAYMENT' | 'INCREASE';
