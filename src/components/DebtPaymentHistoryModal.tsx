@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { iconSize } from '../theme/tokens';
 import { objectivesApi } from '../services/objectives';
 import LoadingScreen from './LoadingScreen';
+import { money } from '../utils/money';
 import type { ObjectiveEntry } from '../types';
 
 interface Props {
@@ -57,7 +58,7 @@ export default function DebtPaymentHistoryModal({ visible, debtId, debtName, onC
                       )}
                       {item.type === 'INCREASE' && item.installments && item.installments > 1 && (
                         <Text style={[styles.rowNote, { color: colors.textTertiary }]}>
-                          {item.installments} meses de ${(Number(item.amount) / item.installments).toLocaleString()}
+                          {item.installments} meses de {money(Math.round((Number(item.amount) / item.installments) * 100) / 100)}
                         </Text>
                       )}
                     </View>

@@ -6,6 +6,7 @@ import type {
   ObjectiveEntryType,
   Forecast,
   MonthlySpendingEntry,
+  DebtSchedule,
 } from '../types';
 
 export interface CreateObjectivePayload {
@@ -31,6 +32,7 @@ export interface UpdateObjectivePayload {
   nextPayment?: number;
   interestRate?: number;
   balanceDate?: string;
+  creditLimit?: number;
 }
 
 export interface CreateObjectiveEntryPayload {
@@ -41,6 +43,8 @@ export interface CreateObjectiveEntryPayload {
   date?: string;
   /** INCREASE: categoría del gasto (compra con tarjeta). */
   category?: string;
+  /** INCREASE a meses ya empezada: mensualidad que trae el próximo pago. */
+  currentInstallment?: number;
 }
 
 export const objectivesApi = {
@@ -83,6 +87,11 @@ export const objectivesApi = {
 
   getEntries: async (id: string) => {
     const res = await api.get<ObjectiveEntry[]>(`/objectives/${id}/entries`);
+    return res.data;
+  },
+
+  getSchedule: async (id: string) => {
+    const res = await api.get<DebtSchedule>(`/objectives/${id}/schedule`);
     return res.data;
   },
 
