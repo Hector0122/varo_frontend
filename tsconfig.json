@@ -4,5 +4,5 @@
     "types": ["jest"]
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods", "worker"]
+  "exclude": ["**/node_modules", "**/Pods", "worker", "web"]
 }

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "build:web": "pnpm --dir ../web install --frozen-lockfile && pnpm --dir ../web build",
+    "deploy": "pnpm build:web && wrangler deploy",
     "migrate:local": "wrangler d1 migrations apply varo --local",
     "migrate:remote": "wrangler d1 migrations apply varo --remote",
     "typecheck": "tsc --noEmit",
