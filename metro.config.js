@@ -1,3 +1,4 @@
+const path = require('path');
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
 
 /**
@@ -6,6 +7,15 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
-const config = {};
+const defaultConfig = getDefaultConfig(__dirname);
+// worker/ (Cloudflare Worker) no es parte de la app: que Metro no lo rastree.
+const config = {
+  resolver: {
+    blockList: [
+      defaultConfig.resolver.blockList,
+      new RegExp(`^${path.join(__dirname, 'worker').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/.*`),
+    ],
+  },
+};
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config);
+module.exports = mergeConfig(defaultConfig, config);
