@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "d1_databases": [
     // database_id lo da `wrangler d1 create varo` (ver la descripción del PR). En local (`wrangler dev`) no hace falta.
-    { "binding": "DB", "database_name": "varo", "database_id": "REEMPLAZAR-CON-EL-ID-DE-wrangler-d1-create", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "varo", "database_id": "03178945-374e-4c3c-b988-387a1c704719", "migrations_dir": "migrations" }
   ],
   // Gastos e ingresos fijos: el backend Nest los generaba con un cron a medianoche (UTC).
   "triggers": { "crons": ["0 0 * * *"] }
