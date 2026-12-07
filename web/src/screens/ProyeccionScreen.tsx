@@ -10,7 +10,7 @@ import { objectivesApi } from '../services/objectives'
 import { Toast } from '../toast'
 import type { FinancialObjective } from '../types'
 import { parseIsoDate, todayIso, toIsoDate } from '../utils/dates'
-import { buildForecast } from '../utils/forecast'
+import { buildForecast, weeklyCashSpending } from '../utils/forecast'
 import { money } from '../utils/money'
 
 const WEEKS = 13 // 3 meses
@@ -49,17 +49,7 @@ export function ProyeccionScreen() {
     const since = [toIsoDate(d), account.createdAt.slice(0, 10)].sort()[1]
     const days = (parseIsoDate(today).getTime() - parseIsoDate(since).getTime()) / 86400000
     if (days < 7) return { weekly: DEFAULT_VARIABLE, estimated: true }
-    const total = (transactions.data ?? [])
-      .filter(
-        (t) =>
-          t.type === 'EXPENSE' &&
-          t.date.slice(0, 10) >= since &&
-          t.objectiveEntry?.type !== 'INCREASE' && // compras con tarjeta no salen de la cuenta
-          !isLinkedCategory(t.category) &&
-          !/recurrente/i.test(t.note ?? ''),
-      )
-      .reduce((s, t) => s + Number(t.amount), 0)
-    return { weekly: (total / days) * 7, estimated: false }
+    return { weekly: weeklyCashSpending(transactions.data ?? [], since, days, isLinkedCategory), estimated: false }
   }, [account, transactions.data, today])
 
   const forecast = useMemo(() => {
@@ -177,7 +167,7 @@ export function ProyeccionScreen() {
             </div>
             <p className="pista">
               Incluye gasto variable de {money(Math.round(variable.weekly))}/semana
-              {variable.estimated ? ' (estimado inicial)' : ' (tu promedio en efectivo)'} y rendimiento del {account.interestRate ?? 0}% anual.
+              {variable.estimated ? ' (estimado inicial)' : ' (tu promedio en efectivo y débito)'} y rendimiento del {account.interestRate ?? 0}% anual.
             </p>
             {cards.data?.length ? (
               <>
