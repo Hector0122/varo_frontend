@@ -1,44 +1,60 @@
 # Varo 💰
 
-App móvil de finanzas personales para Android. Registra tus movimientos, escanea tickets con IA, y sigue tus metas de ahorro con una predicción automática de cuándo las vas a cumplir.
+App de finanzas personales: registra gastos e ingresos, lleva tus tarjetas y deudas, tus gastos fijos y la proyección del saldo del mes. Es una PWA (se instala desde el navegador en Android, iOS o escritorio) servida por un Cloudflare Worker con D1.
 
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src=".github/screenshots/dashboard.png" width="220" alt="Dashboard de Varo" /><br/>
-      <sub><b>Dashboard</b></sub>
-    </td>
-    <td align="center">
-      <img src=".github/screenshots/movimientos.png" width="220" alt="Lista de movimientos con filtros" /><br/>
-      <sub><b>Movimientos</b></sub>
-    </td>
-    <td align="center">
-      <img src=".github/screenshots/meta.png" width="220" alt="Detalle de una meta de ahorro" /><br/>
-      <sub><b>Metas</b></sub>
-    </td>
-  </tr>
-</table>
+**En uso:** https://varo.hectorparamo.workers.dev
 
-## Por qué existe
+## Qué hace
 
-La mayoría de apps de finanzas piden que captures cada gasto a mano, y eso hace que la gente deje de usarlas a la semana. Varo resuelve eso de dos formas: **escaneo de tickets con IA** (foto al comprobante, la app extrae monto, categoría y fecha) y un **motor de predicción** que dice, con base en el historial real del usuario, si va a llegar a su meta de ahorro a tiempo o no.
+- 📊 Inicio con resumen de ingresos, gastos y ahorro del mes
+- 🧾 Escaneo de tickets e importación de estados de cuenta (PDF) con IA (Groq)
+- 💳 Tarjetas y deudas: ciclo de corte, calendario de pagos e historial
+- 🔁 Gastos e ingresos fijos, generados solos cada día por un cron
+- 📈 Proyección del saldo de la cuenta y de metas y deudas
+- 📴 Funciona sin conexión: los movimientos se encolan y se sincronizan al volver
+- 🔒 Una sola llave personal (`SYNC_TOKEN`) protege toda la API
 
-## Features
+## Estructura
 
-- 📊 Dashboard con resumen de ingresos, gastos, ahorro neto y progreso de la meta principal
-- 🧾 Escaneo de tickets con IA (Groq Vision)
-- 🎯 Metas de ahorro con asignación porcentual y forecast de cumplimiento
-- 💳 Deudas con historial de pagos e incrementos
-- 👛 "Pagado con" en cada gasto (tarjeta, saldo de la cuenta o efectivo), editable después: la deuda o el saldo se ajustan solos
-- 📈 Proyección del saldo de la cuenta: fijos, pagos de tarjeta en su vencimiento y gasto variable (lo pagado con la cuenta o en efectivo)
-- 🔒 Bloqueo de app (PIN / biometría) + JWT con refresh tokens
-- 📤 Exportar movimientos a CSV
+| Carpeta | Qué hay |
+|---|---|
+| `web/` | La PWA: React DOM + Vite + TanStack Query |
+| `worker/` | La API (`/api/*`) en un Cloudflare Worker con D1; también sirve `web/dist` como assets estáticos. Detalle en [`worker/README.md`](worker/README.md) |
 
-## Stack
+## Correr en local
 
-React Native · TypeScript · React Navigation · TanStack Query
+Requiere Node ≥ 22.11 y pnpm.
 
-> API en NestJS + PostgreSQL: **[varo_backend](https://github.com/Hector0122/varo_backend)**
+```sh
+cd worker
+pnpm install
+cp .dev.vars.example .dev.vars   # pon una SYNC_TOKEN cualquiera (y GROQ_API_KEY si quieres la IA)
+pnpm migrate:local               # crea la D1 local
+pnpm build:web && pnpm dev       # PWA + API en http://localhost:8787
+```
+
+Para editar la PWA con recarga en caliente, deja `pnpm dev` corriendo en `worker/` y en otra terminal:
+
+```sh
+cd web
+pnpm install
+pnpm dev        # Vite manda /api a localhost:8787
+```
+
+Tests: `pnpm test` en la raíz corre los de `web/` y `worker/`. En cada carpeta también hay `pnpm test`; en `web/` además `pnpm lint` y `pnpm build`, y en `worker/` `pnpm typecheck`.
+
+## Desplegar
+
+Desde `worker/`, con `wrangler` autenticado en la cuenta de Cloudflare:
+
+```sh
+pnpm migrate:remote   # solo si hay migraciones nuevas en worker/migrations
+pnpm run deploy       # compila web/ y despliega el Worker con la PWA
+```
+
+(`pnpm deploy` a secas es otro comando de pnpm; usa `pnpm run deploy`.) Los secretos se ponen con `wrangler secret put SYNC_TOKEN` y `wrangler secret put GROQ_API_KEY`.
+
+CI (`.github/workflows/`): `web.yml` corre lint, tests y build de la PWA, y `worker.yml` typecheck y tests del Worker, en cada PR que toque su carpeta.
 
 ## Licencia
 
