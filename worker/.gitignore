@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+.dev.vars
+# dumps de Postgres y SQL generado: traen datos personales (y hashes de contraseña)
+/varo-*.sql
+/varo-*.dump
