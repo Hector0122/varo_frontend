@@ -4,7 +4,8 @@ API de varo en un Cloudflare Worker con D1. Mismo contrato que el backend Nest
 (`/transactions`, `/objectives`, `/categories`, `/recurring-transactions`,
 `/forecast`, `/users/me/data`), ahora bajo `/api`, sin usuarios ni login: todo
 `/api/*` exige la llave personal `Authorization: Bearer <SYNC_TOKEN>`.
-En la etapa 2 este mismo Worker servirá la PWA (assets estáticos), como viñeta.
+Este mismo Worker sirve la PWA de `../web` (assets estáticos), como viñeta y veya:
+`/api/*` es la API y todo lo demás es la app.
 
 ```sh
 pnpm install
@@ -13,6 +14,9 @@ pnpm typecheck
 pnpm migrate:local   # D1 local para wrangler dev
 cp .dev.vars.example .dev.vars   # y pon una SYNC_TOKEN cualquiera
 pnpm dev             # http://localhost:8787/api/...
+pnpm build:web && pnpm dev   # además la PWA compilada en http://localhost:8787/
+# o, para editar la PWA con recarga en caliente: `pnpm dev` aquí y `pnpm dev` en ../web
+# (Vite manda /api a localhost:8787)
 curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # corre el cron de gastos fijos a mano
 ```
 
@@ -28,4 +32,5 @@ curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # corre el cron de gast
 | `scripts/pg-to-d1.ts` | `pg_dump` de Railway → SQL para `wrangler d1 execute --file` |
 
 Secretos (`wrangler secret put`): `SYNC_TOKEN`, `GROQ_API_KEY`.
+`pnpm run deploy` compila la PWA y despliega todo (ojo: `pnpm deploy` a secas es otro comando de pnpm).
 Los pasos para crear la D1, migrar los datos y desplegar están en la descripción del PR que agregó esta carpeta.
