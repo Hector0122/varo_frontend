@@ -18,6 +18,7 @@ pnpm build:web && pnpm dev   # además la PWA compilada en http://localhost:8787
 # o, para editar la PWA con recarga en caliente: `pnpm dev` aquí y `pnpm dev` en ../web
 # (Vite manda /api a localhost:8787)
 curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # corre el cron de gastos fijos a mano
+curl -X POST -H "Authorization: Bearer $SYNC_TOKEN" http://localhost:8787/api/recurring-transactions/backfill   # fijos atrasados desde start_date, sin duplicar
 ```
 
 | Archivo | Qué hay |
