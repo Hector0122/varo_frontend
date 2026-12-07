@@ -3,6 +3,8 @@
   "name": "varo",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // La PWA (web/, `pnpm build:web`): rutas desconocidas → index.html; /api/* va primero al Worker.
+  "assets": { "directory": "../web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "d1_databases": [
     // database_id lo da `wrangler d1 create varo` (ver la descripción del PR). En local (`wrangler dev`) no hace falta.
     { "binding": "DB", "database_name": "varo", "database_id": "REEMPLAZAR-CON-EL-ID-DE-wrangler-d1-create", "migrations_dir": "migrations" }

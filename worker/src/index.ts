@@ -1,7 +1,7 @@
 // API de varo: el mismo contrato que el backend Nest (/transactions,
 // /objectives, /categories, /recurring-transactions, /forecast, /users/me/data)
-// bajo /api, con D1 en vez de Postgres. Sin cuentas: todo /api/* exige la
-// llave personal (secreto SYNC_TOKEN).
+// bajo /api, con D1 en vez de Postgres. El resto de rutas es la PWA (web/).
+// Sin cuentas: todo /api/* exige la llave personal (secreto SYNC_TOKEN).
 import { isAuthorized } from './auth'
 import * as categories from './categories'
 import type { Env } from './env'
@@ -181,8 +181,8 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
-    // shortcut: sin PWA todavía; en la etapa 2 lo que no es /api/* lo sirve env.ASSETS.
-    if (!url.pathname.startsWith('/api/')) return json({ statusCode: 404, message: 'No encontrado', error: 'Not Found' }, 404)
+    // Lo que no es /api/* es la PWA (assets de ../web/dist; con run_worker_first ni siquiera llega aquí).
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
     const path = url.pathname.slice(4)
     try {
       if (!(await isAuthorized(req, env.SYNC_TOKEN))) throw new HttpError(401, 'Llave incorrecta', 'Unauthorized')
