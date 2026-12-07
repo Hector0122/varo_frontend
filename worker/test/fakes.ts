@@ -66,7 +66,9 @@ export const TOKEN = 'test-token-0123456789'
 
 export function createHarness(env: Partial<Env> = {}) {
   const { d1, sqlite } = createFakeD1()
-  const fullEnv: Env = { DB: d1, SYNC_TOKEN: TOKEN, GROQ_API_KEY: 'groq-key', ...env }
+  // ASSETS falso: responde con la ruta pedida (en producción, la PWA de ../web/dist).
+  const ASSETS = { fetch: async (req: Request) => new Response(`pwa ${new URL(req.url).pathname}`) } as unknown as Fetcher
+  const fullEnv: Env = { DB: d1, ASSETS, SYNC_TOKEN: TOKEN, GROQ_API_KEY: 'groq-key', ...env }
   const raw = (method: string, path: string, body?: unknown, token: string | null = TOKEN) => {
     const headers: Record<string, string> = {}
     if (token !== null) headers.authorization = `Bearer ${token}`

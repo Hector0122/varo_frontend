@@ -22,6 +22,12 @@ describe('llave personal y errores', () => {
     expect((await h.call('GET', '/transactions')).status).toBe(401)
   })
 
+  it('fuera de /api sirve la PWA, sin pedir llave', async () => {
+    const { default: worker } = await import('../src/index')
+    const res = await worker.fetch(new Request('https://varo.test/movimientos'), h.env)
+    expect(await res.text()).toBe('pwa /movimientos')
+  })
+
   it('errores con la forma de Nest', async () => {
     expect((await h.call('GET', '/nada')).body).toEqual({ statusCode: 404, message: 'Cannot GET /nada', error: 'Not Found' })
     expect((await h.call('DELETE', '/transactions/no-existe')).body).toEqual({ statusCode: 404, message: 'Transaction not found', error: 'Not Found' })
