@@ -12,7 +12,7 @@ process.env.VITE_APP_VERSION ??= (() => {
   }
 })()
 
-const VERDE = '#2FBF71' // brands.varo.primary (src/theme/tokens.ts)
+const VERDE = '#2FBF71' // --primary de data-app="varo" (src/theme/tokens.css)
 
 export default defineConfig({
   plugins: [
@@ -37,7 +37,7 @@ export default defineConfig({
         shortcuts: [{ name: 'Registrar gasto', short_name: 'Gasto', url: '/movimientos?gasto' }],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,ttf}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // pdf.worker de pdf-parse (~2 MB) solo se usa al importar; no se precachea.
         globIgnores: ['**/pdf.worker*'],
         navigateFallbackDenylist: [/^\/api\//],
