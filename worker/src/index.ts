@@ -164,6 +164,8 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
       return json(await recurring.create(db, dto), 201)
     }
   }
+  // Una vez tras un hueco del cron: recorre cada fijo desde start_date aunque last_generated_at ya esté puesto; no duplica.
+  if (method === 'POST' && path === '/recurring-transactions/backfill') return json({ created: await recurring.processRecurring(db, new Date(), true) }, 201)
   if (/^\/recurring-transactions\/[^/]+$/.test(path)) {
     if (method === 'GET') return json(await recurring.findOne(db, id))
     if (method === 'PATCH') {
