@@ -19,7 +19,6 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 12.21.0
-          # el package.json de la raíz (app RN) fija otro pnpm en packageManager
           package_json_file: worker/package.json
       - uses: actions/setup-node@v4
         with:
