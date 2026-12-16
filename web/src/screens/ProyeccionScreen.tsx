@@ -1,20 +1,18 @@
 import { mdiAlertOutline, mdiRefresh } from '@mdi/js'
-import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Cargando } from '../components/comunes'
-import { isLinkedCategory } from '../constants/systemCategories'
 import { Hoja } from '../dialogo'
-import { errorMsg, useAccounts, useDebts, useMonthlySpending, useRecurring, useTransactions } from '../hooks/queries'
+import { errorMsg, useAccounts, useDebts, useMonthlySpending, useRecurring } from '../hooks/queries'
 import { Icon } from '../Icon'
 import { objectivesApi } from '../services/objectives'
 import { Toast } from '../toast'
-import type { FinancialObjective } from '../types'
+import type { DebtSchedule, FinancialObjective } from '../types'
 import { parseIsoDate, todayIso, toIsoDate } from '../utils/dates'
-import { buildForecast, weeklyCashSpending } from '../utils/forecast'
+import { buildForecast } from '../utils/forecast'
 import { money } from '../utils/money'
 
 const WEEKS = 13 // 3 meses
-const DEFAULT_VARIABLE = 300 // pasajes en efectivo, mientras no haya historial
 const short = (iso: string) => parseIsoDate(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 const num = (s: string) => Number(s.replace(/[$,\s]/g, ''))
 const dueDayOf = (c: FinancialObjective) => (c.dueDate ? Number(c.dueDate.slice(8, 10)) : 0)
@@ -23,8 +21,9 @@ type Editing = { kind: 'balance' } | { kind: 'setup' } | { kind: 'card'; card: F
 
 /**
  * Proyección a 3 meses del saldo de tu cuenta principal (p. ej. Mercado Pago):
- * sueldos y fijos en su fecha, pagos de tarjeta en su vencimiento, gasto
- * variable promedio y rendimiento. "Actualizar saldo" la recalcula desde lo real.
+ * sueldos y fijos en su fecha, pagos de tarjeta en su vencimiento (el
+ * capturado a mano solo para el próximo; los demás, del calendario de cada
+ * tarjeta) y rendimiento. "Actualizar saldo" la recalcula desde lo real.
  */
 export function ProyeccionScreen() {
   const qc = useQueryClient()
@@ -36,42 +35,44 @@ export function ProyeccionScreen() {
   const cards = useDebts()
   const spending = useMonthlySpending()
   const recurring = useRecurring()
-  const transactions = useTransactions()
   const account = accounts.data?.[0]
   const today = todayIso()
 
-  // Gasto variable: lo que pagaste sin tarjeta (no fijos ni transferencias) desde
-  // que llevas la cuenta aquí, máximo las últimas 4 semanas.
-  const variable = useMemo(() => {
-    if (!account) return { weekly: DEFAULT_VARIABLE, estimated: true }
-    const d = parseIsoDate(today)
-    d.setDate(d.getDate() - 28)
-    const since = [toIsoDate(d), account.createdAt.slice(0, 10)].sort()[1]
-    const days = (parseIsoDate(today).getTime() - parseIsoDate(since).getTime()) / 86400000
-    if (days < 7) return { weekly: DEFAULT_VARIABLE, estimated: true }
-    return { weekly: weeklyCashSpending(transactions.data ?? [], since, days, isLinkedCategory), estimated: false }
-  }, [account, transactions.data, today])
+  // Calendario de cada tarjeta: lo que le toca a cada corte, por fecha límite.
+  const schedules = useQueries({
+    queries: (cards.data ?? []).map((c) => ({ queryKey: ['debt-schedule', c.id], queryFn: () => objectivesApi.getSchedule(c.id) })),
+  })
+  const scheduleOf = (id: string): DebtSchedule | undefined => schedules[(cards.data ?? []).findIndex((c) => c.id === id)]?.data
+  const byDueOf = (id: string) => {
+    const byDue: Record<string, number> = {}
+    for (const cycle of scheduleOf(id)?.cycles ?? []) if (cycle.due) byDue[cycle.due] = (byDue[cycle.due] ?? 0) + cycle.total
+    return byDue
+  }
+  // Sin capturado a mano, el próximo pago es el total del corte por pagar.
+  const payableOf = (id: string) => {
+    const s = scheduleOf(id)
+    return s ? (s.cycles.find((c) => c.cut === s.payableCut)?.total ?? 0) : null
+  }
 
-  const forecast = useMemo(() => {
-    if (!account) return null
-    return buildForecast({
-      balance: Number(account.currentAmount),
-      balanceDate: (account.balanceDate ?? account.createdAt).slice(0, 10),
-      today,
-      ratePct: account.interestRate ?? 0,
-      weeks: WEEKS,
-      variableWeekly: variable.weekly,
-      recurring: (recurring.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })),
-      cards: (cards.data ?? [])
-        .filter((c) => dueDayOf(c) > 0)
-        .map((c) => ({
-          name: c.name,
-          dueDay: dueDayOf(c),
-          nextPayment: Number(c.nextPayment ?? 0),
-          estimate: spending.data?.find((s) => s.debtId === c.id)?.monthlySpending ?? 0,
-        })),
-    })
-  }, [account, today, variable.weekly, recurring.data, cards.data, spending.data])
+  const forecast = account
+    ? buildForecast({
+        balance: Number(account.currentAmount),
+        balanceDate: (account.balanceDate ?? account.createdAt).slice(0, 10),
+        today,
+        ratePct: account.interestRate ?? 0,
+        weeks: WEEKS,
+        recurring: (recurring.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })),
+        cards: (cards.data ?? [])
+          .filter((c) => dueDayOf(c) > 0)
+          .map((c) => ({
+            name: c.name,
+            dueDay: dueDayOf(c),
+            nextPayment: Number(c.nextPayment ?? 0),
+            byDue: byDueOf(c.id),
+            estimate: spending.data?.find((s) => s.debtId === c.id)?.monthlySpending ?? 0,
+          })),
+      })
+    : null
 
   const open = (e: Editing) => {
     if (e.kind === 'card') setForm({ a: e.card.nextPayment ? String(Number(e.card.nextPayment)) : '', b: String(dueDayOf(e.card) || ''), c: '' })
@@ -166,14 +167,13 @@ export function ProyeccionScreen() {
               </div>
             </div>
             <p className="pista">
-              Incluye gasto variable de {money(Math.round(variable.weekly))}/semana
-              {variable.estimated ? ' (estimado inicial)' : ' (tu promedio en efectivo y débito)'} y rendimiento del {account.interestRate ?? 0}% anual.
+              Incluye rendimiento del {account.interestRate ?? 0}% anual. Los pagos de tarjeta después del próximo salen del calendario de cada tarjeta.
             </p>
             {cards.data?.length ? (
               <>
                 <h2 className="subtitulo">Tarjetas</h2>
                 {cards.data.map((c) => {
-                  const est = spending.data?.find((s) => s.debtId === c.id)?.monthlySpending ?? 0
+                  const est = payableOf(c.id) ?? spending.data?.find((s) => s.debtId === c.id)?.monthlySpending ?? 0
                   const next = Number(c.nextPayment ?? 0)
                   return (
                     <button key={c.id} type="button" className="tarjeta fila-tarjeta" onClick={() => open({ kind: 'card', card: c })}>
