@@ -14,8 +14,9 @@ export interface ForecastRecurring {
 export interface ForecastCard {
   name: string;
   dueDay: number; // día del mes en que vence el pago
-  nextPayment: number; // capturado a mano; 0 = usar el estimado
-  estimate: number; // lo cargado en el periodo actual (incluye mensualidades a meses)
+  nextPayment: number; // capturado a mano: solo para el próximo vencimiento; 0 = usar el calendario
+  byDue: Record<string, number>; // calendario de la tarjeta: fecha límite (YYYY-MM-DD) → total de ese corte
+  estimate: number; // lo cargado en el periodo actual: solo para vencimientos ya pasados desde el último saldo
 }
 
 export interface ForecastInput {
@@ -26,7 +27,6 @@ export interface ForecastInput {
   weeks: number;
   recurring: ForecastRecurring[];
   cards: ForecastCard[];
-  variableWeekly: number;
 }
 
 export interface ForecastEvent {
@@ -40,29 +40,6 @@ export interface ForecastWeek {
   end: string;
   events: ForecastEvent[];
   endBalance: number;
-}
-
-/**
- * Gasto semanal que sale de la cuenta (efectivo o débito de la cuenta, no tarjeta),
- * sin fijos ni transferencias, desde `since`.
- */
-export function weeklyCashSpending(
-  transactions: { type: string; date: string; amount: number | string; category: string; note?: string | null; objectiveEntry?: { type: string } | null }[],
-  since: string,
-  days: number,
-  isLinked: (category: string) => boolean,
-) {
-  const total = transactions
-    .filter(
-      (t) =>
-        t.type === 'EXPENSE' &&
-        t.date.slice(0, 10) >= since &&
-        t.objectiveEntry?.type !== 'INCREASE' && // compras con tarjeta no salen de la cuenta
-        !isLinked(t.category) &&
-        !/recurrente/i.test(t.note ?? ''),
-    )
-    .reduce((s, t) => s + Number(t.amount), 0)
-  return (total / days) * 7
 }
 
 const addDays = (iso: string, n: number) => {
@@ -85,8 +62,8 @@ function cardDueDates(dueDay: number, afterIso: string, untilIso: string) {
 
 /**
  * Simula el saldo de la cuenta día por día desde el último "Actualizar saldo":
- * fijos en su fecha, pagos de tarjeta en su vencimiento, gasto variable
- * repartido por día y rendimiento diario sobre saldo positivo.
+ * fijos en su fecha, pagos de tarjeta en su vencimiento y rendimiento diario
+ * sobre saldo positivo. Sin gasto variable promedio: solo lo que está anotado.
  * Lo que pasó entre la fecha del saldo y hoy ya cuenta para el saldo de hoy.
  */
 export function buildForecast(input: ForecastInput) {
@@ -102,15 +79,18 @@ export function buildForecast(input: ForecastInput) {
   }
   for (const c of input.cards) {
     cardDueDates(c.dueDay, input.balanceDate, end).forEach(date => {
-      // El pago capturado aplica al próximo vencimiento desde hoy; los demás, al estimado.
-      const first = date >= input.today && !events.some(e => e.label === `Pago ${c.name}` && e.date >= input.today);
-      const amount = first && c.nextPayment > 0 ? c.nextPayment : c.estimate;
+      // El capturado a mano solo aplica al próximo vencimiento desde hoy; los demás
+      // salen del calendario de la tarjeta (lo que le toca a cada corte, con sus
+      // mensualidades a meses). Los vencimientos ya pasados desde el último saldo
+      // no están en el calendario: usan el estimado del periodo.
+      const upcoming = date >= input.today;
+      const first = upcoming && !events.some(e => e.label === `Pago ${c.name}` && e.date >= input.today);
+      const amount = first && c.nextPayment > 0 ? c.nextPayment : upcoming ? (c.byDue[date] ?? 0) : c.estimate;
       if (amount > 0) events.push({ date, label: `Pago ${c.name}`, amount: -amount });
     });
   }
   events.sort((a, b) => a.date.localeCompare(b.date));
 
-  const daily = input.variableWeekly / 7;
   const rate = input.ratePct / 100 / 365;
   let balance = input.balance;
   let todayBalance = input.balance;
@@ -120,8 +100,7 @@ export function buildForecast(input: ForecastInput) {
   const balances = new Map<string, number>();
 
   for (let day = addDays(input.balanceDate, 1); day <= end; day = addDays(day, 1)) {
-    // Hasta hoy lo gastado ya está anotado (y lo pagado con la cuenta ya bajó el saldo): el promedio solo proyecta el futuro.
-    balance += (byDay.get(day) ?? 0) - (day > input.today ? daily : 0);
+    balance += byDay.get(day) ?? 0;
     if (balance > 0) balance += balance * rate;
     balances.set(day, balance);
     if (day === input.today) todayBalance = balance;
