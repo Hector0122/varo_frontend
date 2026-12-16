@@ -223,7 +223,8 @@ svg { flex: none; vertical-align: middle; }
 .evento > span.positivo:last-child { color: var(--primary); }
 
 /* ---- Tarjeta (detalle de deuda) ---- */
-.dos-columnas { display: grid; gap: 0; }
+/* minmax(0, 1fr): sin esto la columna crece al ancho de la nota más larga (texto en una línea) y la pantalla se sale del teléfono. */
+.dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 @media (min-width: 1000px) { .dos-columnas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; } }
 .pastillas { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-xs) 0; }
 .pastilla { display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-xxs) var(--space-sm); border-radius: var(--radius-pill); background: var(--surfaceAlt); color: var(--textSecondary); font-size: 13px; }
