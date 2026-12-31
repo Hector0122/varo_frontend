@@ -1,5 +1,5 @@
 // Gastos fijos (CRUD de RecurringTransactionsController) y el cron diario.
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import worker from '../src/index'
 import { createHarness } from './fakes'
 
@@ -7,6 +7,7 @@ let h: ReturnType<typeof createHarness>
 beforeEach(() => {
   h = createHarness()
 })
+afterEach(() => vi.useRealTimers())
 
 const renta = (extra: Record<string, unknown> = {}) =>
   h.post('/recurring-transactions', { amount: 8000, type: 'EXPENSE', category: 'Renta', frequency: 'MONTHLY', startDate: '2026-09-05', ...extra })
@@ -82,6 +83,7 @@ describe('cron', () => {
   })
 
   it('backfill: recupera lo atrasado aunque el cron viejo ya dejó solo la más reciente, y dos veces no duplica', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }).setSystemTime(new Date('2026-12-08T00:00:00Z')) // el endpoint usa la fecha de hoy
     await fijosDeHector()
     // Lo que deja el cron viejo (shortcut) el 8 dic: solo la última fecha de cada fijo y last_generated_at en ella.
     for (const [category, date] of [['Sueldo', '2026-12-04'], ['Renta', '2026-11-24'], ['Escuela', '2026-12-01'], ['Escuela', '2026-12-01']]) {
